@@ -167,6 +167,10 @@ scaffold() {
     esac
   done
   case "$forge" in github|gitlab) ;; *) echo "Missing --forge github|gitlab" >&2; usage 64 ;; esac
+  if [ "$mutacion" -eq 1 ] && [ "$forge" != github ]; then
+    echo "--mutacion is only available with --forge github for now (its nightly job is a GitHub workflow)." >&2
+    exit 64
+  fi
 
   cd "$dir"
   if [ "$(git rev-parse --show-toplevel 2>/dev/null)" != "$(pwd -P)" ]; then

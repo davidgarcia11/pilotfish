@@ -194,6 +194,9 @@ mut="$tmp/mut"; git init -q -b main "$mut"
 (cd "$mut" && "$raiz/bin/pilotfish" scaffold --forge github --mutacion > /dev/null)
 comprueba "scaffold --mutacion añade la configuración y la CI nocturna" "[ -f \"$mut/stryker.config.json\" ] && grep -q schedule \"$mut/.github/workflows/mutacion.yml\""
 comprueba "sin --mutacion no se añade" "[ ! -f stryker.config.json ]"
+mutg="$tmp/mutg"; git init -q -b main "$mutg"
+comprueba "scaffold --mutacion con GitLab se rechaza sin copiar nada" "! (cd \"$mutg\" && \"$raiz/bin/pilotfish\" scaffold --forge gitlab --mutacion > /dev/null 2>&1) && [ -z \"\$(ls -A \"$mutg\" | grep -v '^.git$')\" ]"
+comprueba "la mutación nocturna guarda el informe incremental entre ejecuciones" "grep -q 'actions/cache@v6' \"$mut/.github/workflows/mutacion.yml\" && grep -q 'stryker-incremental.json' \"$mut/.github/workflows/mutacion.yml\""
 
 echo "pilotfish doctor"
 printf '[tasks.setup]\nrun = "true"\n\n[tasks.check]\nrun = "true"\n\n[tasks.calidad]\nrun = "scripts/trazabilidad.sh"\n' > mise.toml
