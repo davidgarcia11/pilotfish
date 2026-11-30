@@ -109,6 +109,44 @@ comprueba "permite el commit inicial en main" "git -C \"$tmp/nuevo\" -c core.hoo
 git switch -q -c feat/prueba
 comprueba "permite commits en una rama" "intenta_commit"
 
+echo "trazabilidad"
+traz="$tmp/traz"; git init -q -b main "$traz"
+tz() { git -C "$traz" -c user.name=Prueba -c user.email=prueba@example.com "$@"; }
+trazar() { (cd "$traz" && bash "$raiz/plantillas/comun/scripts/trazabilidad.sh" "$@"); }
+mkdir -p "$traz/docs/specs/001-vieja" "$traz/src"
+printf -- '- **CA-1** (HU-1). Algo.\n' > "$traz/docs/specs/001-vieja/spec.md"
+tz add -A; tz commit -q --no-verify -m "chore: inicio"
+tz update-ref refs/remotes/origin/main HEAD
+tz switch -q -c feat/011-nueva
+mkdir -p "$traz/docs/specs/011-nueva"
+printf -- '- **CA-1** (HU-1). Uno.\n- **CA-2** (HU-1). Dos.\n- **CA-10** (HU-2). Diez.\n' > "$traz/docs/specs/011-nueva/spec.md"
+printf 'test("CA-10 hace diez", () => {});\n' > "$traz/src/nueva.test.ts"
+tz add -A; tz commit -q --no-verify -m "feat: nueva"
+comprueba "falla si un criterio de una especificación nueva no tiene test" "! trazar > \"$tmp/traz.txt\" 2>&1"
+comprueba "dice qué criterios faltan" "grep -q 'para CA-1 ' \"$tmp/traz.txt\" && grep -q 'para CA-2 ' \"$tmp/traz.txt\""
+comprueba "CA-10 no cuenta como test de CA-1" "! grep -q 'para CA-10 ' \"$tmp/traz.txt\""
+printf 'test("CA-1 hace uno", () => {});\ntest("rechaza dos (CA-2)", () => {});\n' >> "$traz/src/nueva.test.ts"
+tz commit -q --no-verify -am "test: uno y dos"
+comprueba "pasa cuando todos los criterios tienen test" "trazar > /dev/null"
+tz switch -q -c docs/vieja main
+printf -- '- **CA-2** (HU-1). Otro.\n' >> "$traz/docs/specs/001-vieja/spec.md"
+tz commit -q --no-verify -am "docs: retoca la vieja"
+comprueba "no exige tests al retocar una especificación antigua" "trazar > /dev/null"
+
+echo "pilotfish doctor"
+printf '[tasks.setup]\nrun = "true"\n\n[tasks.check]\nrun = "true"\n\n[tasks.calidad]\nrun = "scripts/trazabilidad.sh"\n' > mise.toml
+doctor() { "$raiz/bin/pilotfish" doctor > "$tmp/doctor.txt" 2>&1; }
+comprueba "pasa en un proyecto que cumple el estándar" "doctor"
+cp .githooks/pre-commit "$tmp/pre-commit"; printf '#!/bin/sh\nexit 0\n' > .githooks/pre-commit
+comprueba "falla sin la guarda de main en el pre-commit" "! doctor && grep -q pre-commit \"$tmp/doctor.txt\""
+cp "$tmp/pre-commit" .githooks/pre-commit
+mkdir -p .claude/hooks; touch .claude/hooks/no-commit-main.sh
+comprueba "falla si sigue el hook antiguo de los agentes" "! doctor && grep -q no-commit-main \"$tmp/doctor.txt\""
+rm -r .claude/hooks
+sed -i 's/tasks.calidad/tasks.otra/' mise.toml
+comprueba "falla sin la tarea calidad" "! doctor && grep -q calidad \"$tmp/doctor.txt\""
+rm mise.toml
+
 echo "entorno por worktree"
 falso="$tmp/falso"; mkdir -p "$falso"; export SQL_LOG="$tmp/sql.log"
 cat > "$falso/docker" <<'FIN'

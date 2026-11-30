@@ -12,6 +12,7 @@
 #   pilotfish path               print the Pilotfish folder (templates, defaults)
 #   pilotfish scaffold --forge github|gitlab [--services] [--runbook] [--dir PATH]
 #                                add the project baseline to a git repository, never overwriting
+#   pilotfish doctor             check that the current project follows the Pilotfish standard
 set -euo pipefail
 
 root="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
@@ -218,6 +219,56 @@ scaffold() {
   echo "Still to fill in: the UPPERCASE placeholders and the <!-- --> comments in the templates."
 }
 
+doctor() {
+  local top fallos=0 avisos=0 tarea
+  top=$(git rev-parse --show-toplevel 2>/dev/null) || { echo "Run it inside a git repository." >&2; exit 1; }
+  cd "$top"
+  bien() { printf '  \033[32m✓\033[0m %s\n' "$1"; }
+  mal() { printf '  \033[31m✗\033[0m %s\n' "$1"; fallos=$((fallos + 1)); }
+  aviso() { printf '  \033[33m!\033[0m %s\n' "$1"; avisos=$((avisos + 1)); }
+  check() {
+    local nombre="$1" arreglo="$2"; shift 2
+    if "$@"; then bien "$nombre"; else mal "$nombre: $arreglo"; fi
+  }
+  guarda_de_main() { [ -x .githooks/pre-commit ] && grep -qE 'main ?\| ?master' .githooks/pre-commit; }
+  usa_githooks() { [ "$(git config core.hooksPath)" = .githooks ]; }
+  scripts_comunes() { [ -x scripts/comprobar-commits.sh ] && [ -x scripts/trazabilidad.sh ]; }
+  tarea_de_mise() { [ -f mise.toml ] && grep -qE "^\[tasks\.\"?$1\"?\]" mise.toml; }
+  ci_completa() {
+    local -a ci=()
+    local archivo
+    for archivo in .github/workflows/*.yml .github/workflows/*.yaml .gitlab-ci.yml; do
+      [ -f "$archivo" ] && ci+=("$archivo")
+    done
+    [ "${#ci[@]}" -gt 0 ] && grep -q "mise run check" "${ci[@]}" &&
+      grep -q "mise run calidad" "${ci[@]}" && grep -q comprobar-commits.sh "${ci[@]}"
+  }
+  sin_archivos_de_agentes() {
+    [ -z "$(git ls-files -- AGENTS.md CLAUDE.md CLAUDE.local.md .claude .worktreeinclude .pilotfish.toml)" ]
+  }
+  hook_antiguo_retirado() { [ ! -e .claude/hooks/no-commit-main.sh ] && ! grep -qs no-commit-main .claude/settings.json; }
+
+  echo "Pilotfish standard in $top"
+  check ".githooks/pre-commit blocks commits on main" "copy it from $templates/comun/.githooks/pre-commit" guarda_de_main
+  check ".githooks/commit-msg enforces the commit format" "copy it from $templates/comun/.githooks/commit-msg" test -x .githooks/commit-msg
+  check "git uses .githooks (core.hooksPath)" "run: git config core.hooksPath .githooks" usa_githooks
+  check "scripts/comprobar-commits.sh and scripts/trazabilidad.sh exist" "copy them from $templates/comun/scripts/" scripts_comunes
+  for tarea in setup check calidad; do
+    check "mise task $tarea" "add [tasks.$tarea] to mise.toml (see $templates/tareas/)" tarea_de_mise "$tarea"
+  done
+  check "CI runs mise run check, mise run calidad and comprobar-commits.sh" "see $templates/forja/" ci_completa
+  check "no agent files tracked by git" "git rm --cached them (they are local only)" sin_archivos_de_agentes
+  check "old agent hook retired (.claude/hooks/no-commit-main.sh)" \
+    "delete it and its hooks entry in .claude/settings.json; the guard lives in .githooks/pre-commit" hook_antiguo_retirado
+  if [ -f AGENTS.md ]; then bien "AGENTS.md (local)"
+  else aviso "AGENTS.md missing: normal in a fresh clone; create it from $templates/local/AGENTS.md"; fi
+  if [ -f docs/ARCHITECTURE.md ] && grep -qi "invariantes" docs/ARCHITECTURE.md; then bien "docs/ARCHITECTURE.md lists the project invariants"
+  else aviso "docs/ARCHITECTURE.md has no Invariantes section (see $templates/docs/docs/ARCHITECTURE.md)"; fi
+
+  if [ "$fallos" -gt 0 ]; then echo "$fallos to fix, $avisos warnings."; return 1; fi
+  echo "Up to standard ($avisos warnings)."
+}
+
 update() {
   git -C "$root" pull --ff-only
   install
@@ -232,6 +283,7 @@ case "${1:-}" in
   config) shift; if git rev-parse --git-dir > /dev/null 2>&1 && [ "${1:-}" != --template ]; then agents --interactive; else config; fi ;;
   path) echo "$root" ;;
   scaffold) shift; scaffold "$@" ;;
+  doctor) doctor ;;
   -h|--help|"") usage ;;
   *) echo "Unknown command: $1" >&2; usage 64 ;;
 esac

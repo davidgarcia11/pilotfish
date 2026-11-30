@@ -1,0 +1,3 @@
+[tasks.calidad]
+description = "Puerta de calidad de la PR, sin IA: cada criterio de una especificación nueva tiene su test (CA-n). Base: $BASE_REF u origin/main"
+run = "scripts/trazabilidad.sh"

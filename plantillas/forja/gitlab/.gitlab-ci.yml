@@ -14,6 +14,7 @@ check:
     - mise install
     - mise run setup
     - mise run check
+    - if [ -n "$CI_MERGE_REQUEST_DIFF_BASE_SHA" ]; then BASE_REF="$CI_MERGE_REQUEST_DIFF_BASE_SHA" mise run calidad; fi
     - if [ -n "$CI_MERGE_REQUEST_DIFF_BASE_SHA" ]; then bash scripts/comprobar-commits.sh "$CI_MERGE_REQUEST_DIFF_BASE_SHA..HEAD"; fi
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
