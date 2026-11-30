@@ -1,0 +1,10 @@
+# Puerta de calidad para proyectos Node con Vitest. Requiere la dependencia de desarrollo
+# @vitest/coverage-v8 en la misma versión que vitest. La CI la ejecuta en cada PR con BASE_REF.
+# Comprobado con Vitest 5.1: sin cambios frente a la base pasa (--passWithNoTests) y por debajo
+# del umbral falla con «does not meet global threshold».
+[tasks.calidad]
+description = "Puerta de calidad de la PR, sin IA: trazabilidad CA-n, tests afectados tres veces en orden aleatorio y cobertura de los archivos relacionados con los cambios. Base: $BASE_REF u origin/main"
+run = [
+  "scripts/trazabilidad.sh",
+  "npx vitest run --changed \"${BASE_REF:-origin/main}\" --passWithNoTests --sequence.shuffle --repeats 2 --coverage.enabled --coverage.reporter=text-summary --coverage.thresholds.lines=80",
+]

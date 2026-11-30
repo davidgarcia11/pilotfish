@@ -1,0 +1,27 @@
+name: Mutación
+
+# Lenta: cada noche sobre main, o a mano. Muta solo los archivos de stryker.config.json.
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mutacion:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+      - run: mise run setup
+      # El informe incremental de Stryker se guarda entre noches: solo se vuelven a probar los
+      # mutantes de lo que ha cambiado. La clave cambia en cada ejecución y se restaura la última.
+      - uses: actions/cache@v6
+        with:
+          path: reports/stryker-incremental.json
+          key: stryker-incremental-${{ github.run_id }}
+          restore-keys: stryker-incremental-
+      - run: mise run mutacion

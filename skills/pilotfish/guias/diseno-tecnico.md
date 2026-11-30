@@ -39,7 +39,7 @@ Planificas como arquitecto de software senior en el stack del proyecto: pragmát
     - **simulación de varios días o ejecuciones** para tareas periódicas y colas (¿todos acaban teniendo turno? ¿un fallo bloquea al resto?);
     - **oráculo independiente** para cálculos;
     - **pruebas de estructura** para las invariantes del proyecto.
-11. **Archivos críticos y auditoría.** Señala los archivos críticos (dinero, permisos, secretos, tareas periódicas, servicios externos): son los únicos que recibe la auditoría especializada y, si el proyecto la tiene, la mutación (`mise run mutacion`). Indica qué auditoría pide el cambio según la tabla de «Auditoría proporcional» de `SKILL.md`.
+11. **Archivos críticos y auditoría.** Señala los archivos críticos (dinero, permisos, secretos, tareas periódicas, servicios externos): son los únicos que recibe la auditoría especializada y, si el proyecto la tiene, la mutación (`mise run mutacion`, con esos archivos en `mutate` de `stryker.config.json`). Muta solo módulos cuyos tests relacionados no toquen la base de datos (Stryker ejecuta mutantes en paralelo); si los tocan, apunta `vitest.configFile` a una configuración solo de tests unitarios. Indica qué auditoría pide el cambio según la tabla de «Auditoría proporcional» de `SKILL.md`.
 12. **Tareas.** Ver más abajo.
 13. **Decisión de arquitectura.** Si el plan cambia un principio, añade una dependencia relevante, un servicio o un patrón nuevo para el proyecto, redacta un ADR en `docs/adr/NNNN-titulo.md` con contexto, decisión, alternativas y consecuencias.
 

@@ -261,7 +261,7 @@ The coordinator talks to you in your language and writes specs, commits and PRs 
 pilotfish doctor
 ```
 
-Run it inside any project: it checks the git hooks (main-branch guard, commit format), `core.hooksPath`, the `setup`, `check` and `calidad` tasks, that CI references them and verifies commits (a heuristic: it does not interpret CI YAML, so confirm on the first pull request), that no agent file is tracked and that the old agent hook is gone. It exits non-zero with what to fix, so every project can be brought to the same standard. `mise run calidad` (run by CI on every pull request) checks that every acceptance criterion of a new spec appears, outside comments, in the code of a test changed in the branch — by convention in the test name (`CA-3 …`).
+Run it inside any project: it checks the git hooks (main-branch guard, commit format), `core.hooksPath`, the `setup`, `check` and `calidad` tasks, that CI references them and verifies commits (a heuristic: it does not interpret CI YAML, so confirm on the first pull request), that no agent file is tracked and that the old agent hook is gone. It exits non-zero with what to fix, so every project can be brought to the same standard. `mise run calidad` (run by CI on every pull request) checks that every acceptance criterion of a new spec appears, outside comments, in the code of a test changed in the branch — by convention in the test name (`CA-3 …`). Node projects with Vitest use `plantillas/tareas/calidad-node.toml`, which also runs the affected tests three times in random order with a coverage threshold on the files related to the changes; `pilotfish scaffold --mutacion` (GitHub only for now) adds nightly mutation testing with Stryker on the critical files.
 
 ## 🗺️ Roadmap
 

@@ -44,6 +44,8 @@ Si el proyecto tiene base de datos y los tests usan la de desarrollo, o no puede
 
 Si falta `orca.yaml` y el usuario tiene scripts de preparación o archivado en los ajustes de Orca, al cerrar dile que los borre para que mande el de `orca.yaml`.
 
+En proyectos Node con Vitest, propón `calidad-node.toml` en lugar de `calidad.toml`, y la mutación (`pilotfish scaffold --mutacion` y `mutacion-node.toml`) si el proyecto tiene archivos críticos.
+
 Si en la copia principal no hay `.pilotfish.toml`, ofrece al usuario el paso «3b. Equipo del proyecto» de `flujos/nuevo-proyecto.md` para elegir los modelos de este proyecto.
 
 `pilotfish doctor` comprueba además `core.hooksPath`, que ningún archivo de agentes está en git y que la CI ejecuta `mise run check`, `mise run calidad` y la comprobación de commits.

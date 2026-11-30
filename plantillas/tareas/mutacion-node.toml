@@ -1,0 +1,6 @@
+# Mutación con Stryker (Vitest como ejecutor) sobre los archivos críticos de stryker.config.json.
+# Dependencias de desarrollo: @stryker-mutator/core y @stryker-mutator/vitest-runner (admite
+# vitest >= 2). Lenta: va en la CI nocturna (pilotfish scaffold --mutacion) o bajo demanda.
+[tasks.mutacion]
+description = "Mutación de los archivos críticos: falla si la puntuación baja del umbral (thresholds.break)"
+run = "npx stryker run"
