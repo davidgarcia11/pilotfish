@@ -184,6 +184,17 @@ printf -- '- **CA-1** Criterio\n' > "$d/docs/specs/001/spec.md"
 { printf 'test("CA-1 primero", () => {});\n'; for i in $(seq 4000); do echo "const relleno$i = 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx';"; done; } > "$d/src/grande.test.ts"; guarda "$d"
 comprueba "encuentra el criterio en un test grande (sin falsos fallos por tuberías cortadas)" "traza_en \"$d\""
 
+echo "plantillas de calidad y mutación"
+toml_tiene() { python3 -c "import sys,tomllib; t=tomllib.load(open(sys.argv[1],'rb'))['tasks'][sys.argv[2]]; r=t['run']; r=' '.join(r) if isinstance(r,list) else r; sys.exit(0 if sys.argv[3] in r else 1)" "$@"; }
+comprueba "calidad-node ejecuta la trazabilidad" "toml_tiene \"$raiz/plantillas/tareas/calidad-node.toml\" calidad scripts/trazabilidad.sh"
+comprueba "calidad-node repite en orden aleatorio los tests afectados con umbral de cobertura" "toml_tiene \"$raiz/plantillas/tareas/calidad-node.toml\" calidad '--sequence.shuffle' && toml_tiene \"$raiz/plantillas/tareas/calidad-node.toml\" calidad '--coverage.thresholds.lines=' && toml_tiene \"$raiz/plantillas/tareas/calidad-node.toml\" calidad '--passWithNoTests'"
+comprueba "mutacion-node ejecuta Stryker" "toml_tiene \"$raiz/plantillas/tareas/mutacion-node.toml\" mutacion 'stryker run'"
+comprueba "la configuración de Stryker usa Vitest y corta por debajo del umbral" "python3 -c \"import json,sys; c=json.load(open('$raiz/plantillas/opcional/mutacion/stryker.config.json')); sys.exit(0 if c['testRunner']=='vitest' and c['thresholds']['break'] else 1)\""
+mut="$tmp/mut"; git init -q -b main "$mut"
+(cd "$mut" && "$raiz/bin/pilotfish" scaffold --forge github --mutacion > /dev/null)
+comprueba "scaffold --mutacion añade la configuración y la CI nocturna" "[ -f \"$mut/stryker.config.json\" ] && grep -q schedule \"$mut/.github/workflows/mutacion.yml\""
+comprueba "sin --mutacion no se añade" "[ ! -f stryker.config.json ]"
+
 echo "pilotfish doctor"
 printf '[tasks.setup]\nrun = "true"\n\n[tasks.check]\nrun = "true"\n\n[tasks.calidad]\nrun = "scripts/trazabilidad.sh"\n' > mise.toml
 doctor() { "$raiz/bin/pilotfish" doctor > "$tmp/doctor.txt" 2>&1; }

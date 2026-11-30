@@ -1,0 +1,20 @@
+name: Mutación
+
+# Lenta: cada noche sobre main, o a mano. Muta solo los archivos de stryker.config.json.
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mutacion:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+      - run: mise run setup
+      - run: mise run mutacion

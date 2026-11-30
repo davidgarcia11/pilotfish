@@ -93,7 +93,7 @@ Con el repositorio git y la base del estándar ya creados (`.pilotfish.toml` que
 
 ### 4. Rellenar con el plan aprobado
 
-- `mise.toml`: las tareas de `$(pilotfish path)/plantillas/tareas/<stack>.toml` (no las copia `pilotfish scaffold`: adáptalas al proyecto), más `calidad.toml` (trazabilidad de criterios, la ejecuta la CI en cada PR), `version.toml` y, con servicios, `servicios.toml`. `check` incluye lint, formato, tipos, tests, build, `gitleaks` y `osv-scanner`. Con servicios, `setup` termina con `mise run entorno`.
+- `mise.toml`: las tareas de `$(pilotfish path)/plantillas/tareas/<stack>.toml` (no las copia `pilotfish scaffold`: adáptalas al proyecto), más `calidad.toml` (trazabilidad de criterios, la ejecuta la CI en cada PR; en Node con Vitest, `calidad-node.toml`, que añade los tests afectados tres veces en orden aleatorio y un umbral de cobertura de los archivos relacionados con los cambios, con `@vitest/coverage-v8` como dependencia), `mutacion-node.toml` y `pilotfish scaffold --mutacion` si hay archivos críticos (dinero, permisos), `version.toml` y, con servicios, `servicios.toml`. `check` incluye lint, formato, tipos, tests, build, `gitleaks` y `osv-scanner`. Con servicios, `setup` termina con `mise run entorno`.
 - Herramientas de lint, formato y test del stack como dependencias de desarrollo, con su configuración.
 - **Con base de datos:** la app usa `DATABASE_URL` y los tests `TEST_DATABASE_URL`, nunca la de desarrollo, con las migraciones aplicadas antes de ejecutarlos. En CI, el servicio de base de datos hace de base de tests. En `.env` usa una contraseña de base de datos sin caracteres especiales de URL. Sigue «Entorno por worktree».
 

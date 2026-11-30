@@ -10,7 +10,7 @@
 #   pilotfish set [--preset NAME] [--role ROLE=MODELS] [--mode MODE] [--effort ROLE=LEVEL]
 #                                change the current project's team (.pilotfish.toml)
 #   pilotfish path               print the Pilotfish folder (templates, defaults)
-#   pilotfish scaffold --forge github|gitlab [--services] [--runbook] [--dir PATH]
+#   pilotfish scaffold --forge github|gitlab [--services] [--runbook] [--mutacion] [--dir PATH]
 #                                add the project baseline to a git repository, never overwriting
 #   pilotfish doctor             check that the current project follows the Pilotfish standard
 set -euo pipefail
@@ -155,12 +155,13 @@ FIN
 }
 
 scaffold() {
-  local forge="" services=0 runbook=0 dir="."
+  local forge="" services=0 runbook=0 mutacion=0 dir="."
   while [ $# -gt 0 ]; do
     case "$1" in
       --forge) forge="${2:-}"; shift 2 ;;
       --services) services=1; shift ;;
       --runbook) runbook=1; shift ;;
+      --mutacion) mutacion=1; shift ;;
       --dir) dir="${2:-}"; shift 2 ;;
       *) echo "Unknown option: $1" >&2; usage 64 ;;
     esac
@@ -194,6 +195,7 @@ scaffold() {
   copy_tree "$templates/local"
   [ "$services" -eq 1 ] && copy_tree "$templates/servicios"
   [ "$runbook" -eq 1 ] && copy_tree "$templates/opcional/runbook"
+  [ "$mutacion" -eq 1 ] && copy_tree "$templates/opcional/mutacion"
 
   chmod +x .githooks/* scripts/*.sh 2>/dev/null || true
   git config core.hooksPath .githooks

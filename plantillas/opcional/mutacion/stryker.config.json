@@ -1,0 +1,7 @@
+{
+  "testRunner": "vitest",
+  "vitest": { "related": true },
+  "mutate": ["RUTA/AL/ARCHIVO_CRITICO.ts"],
+  "thresholds": { "high": 80, "low": 60, "break": 60 },
+  "incremental": true
+}
