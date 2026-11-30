@@ -133,18 +133,63 @@ printf -- '- **CA-2** (HU-1). Otro.\n' >> "$traz/docs/specs/001-vieja/spec.md"
 tz commit -q --no-verify -am "docs: retoca la vieja"
 comprueba "no exige tests al retocar una especificación antigua" "trazar > /dev/null"
 
+echo "trazabilidad: casos límite"
+caso() {  # caso <nombre>: repositorio nuevo con base origin/main y rama feat/prueba
+  local d="$tmp/caso-$1"; git init -q -b main "$d"
+  git -C "$d" config user.name Prueba; git -C "$d" config user.email prueba@example.com
+  printf '%s' "$d"
+}
+fija_base() { git -C "$1" add -A; git -C "$1" commit -q --no-verify --allow-empty -m "chore: base"; git -C "$1" update-ref refs/remotes/origin/main HEAD; git -C "$1" switch -q -c feat/prueba; }
+guarda() { git -C "$1" add -A; git -C "$1" commit -q --no-verify -m "feat: prueba"; }
+traza_en() { (cd "$1" && bash "$raiz/plantillas/comun/scripts/trazabilidad.sh" > /dev/null 2>&1); }
+d=$(caso acento-spec); fija_base "$d"; mkdir -p "$d/docs/specs/001-acción"
+printf -- '- **CA-1** Criterio\n' > "$d/docs/specs/001-acción/spec.md"; guarda "$d"
+comprueba "rechaza un criterio sin test en una ruta con acento" "! traza_en \"$d\""
+d=$(caso acento-test); fija_base "$d"; mkdir -p "$d/docs/specs/001" "$d/src"
+printf -- '- **CA-1** Criterio\n' > "$d/docs/specs/001/spec.md"
+printf 'test("CA-1 funciona", () => {});\n' > "$d/src/acción.test.ts"; guarda "$d"
+comprueba "acepta un test en una ruta con acento" "traza_en \"$d\""
+d=$(caso plano); fija_base "$d"; mkdir -p "$d/docs/specs/001"
+printf -- '- CA-1. Criterio\n- **CA-2.** Otro\n' > "$d/docs/specs/001/spec.md"; guarda "$d"
+comprueba "rechaza criterios sin test escritos sin negrita o con punto" "! traza_en \"$d\""
+d=$(caso comentario); fija_base "$d"; mkdir -p "$d/docs/specs/001" "$d/src/test/resources"
+printf -- '- **CA-1** Criterio\n' > "$d/docs/specs/001/spec.md"
+printf '// CA-1 pendiente\ntest("otro comportamiento", () => {});\n' > "$d/src/a.test.ts"
+printf '{"nota": "CA-1"}\n' > "$d/src/test/resources/datos.json"; guarda "$d"
+comprueba "no acredita un criterio mencionado solo en comentarios o recursos" "! traza_en \"$d\""
+d=$(caso renombrado); mkdir -p "$d/src"
+for i in $(seq 30); do echo "// cabecera $i"; done > "$d/src/antes.test.ts"
+printf 'test("CA-2 funciona", () => {});\n' >> "$d/src/antes.test.ts"; fija_base "$d"
+git -C "$d" mv src/antes.test.ts src/despues.test.ts; sed -i 's/CA-2/CA-1/' "$d/src/despues.test.ts"
+mkdir -p "$d/docs/specs/001"; printf -- '- **CA-1** Criterio\n' > "$d/docs/specs/001/spec.md"; guarda "$d"
+comprueba "acepta un test renombrado y actualizado para el criterio" "traza_en \"$d\""
+
 echo "pilotfish doctor"
 printf '[tasks.setup]\nrun = "true"\n\n[tasks.check]\nrun = "true"\n\n[tasks.calidad]\nrun = "scripts/trazabilidad.sh"\n' > mise.toml
 doctor() { "$raiz/bin/pilotfish" doctor > "$tmp/doctor.txt" 2>&1; }
 comprueba "pasa en un proyecto que cumple el estándar" "doctor"
 cp .githooks/pre-commit "$tmp/pre-commit"; printf '#!/bin/sh\nexit 0\n' > .githooks/pre-commit
-comprueba "falla sin la guarda de main en el pre-commit" "! doctor && grep -q pre-commit \"$tmp/doctor.txt\""
+comprueba "falla sin la guarda de main en el pre-commit" "! doctor && grep -q \"✗.*pre-commit\" \"$tmp/doctor.txt\""
 cp "$tmp/pre-commit" .githooks/pre-commit
 mkdir -p .claude/hooks; touch .claude/hooks/no-commit-main.sh
-comprueba "falla si sigue el hook antiguo de los agentes" "! doctor && grep -q no-commit-main \"$tmp/doctor.txt\""
+comprueba "falla si sigue el hook antiguo de los agentes" "! doctor && grep -q \"✗.*no-commit-main\" \"$tmp/doctor.txt\""
 rm -r .claude/hooks
 sed -i 's/tasks.calidad/tasks.otra/' mise.toml
-comprueba "falla sin la tarea calidad" "! doctor && grep -q calidad \"$tmp/doctor.txt\""
+comprueba "falla sin la tarea calidad" "! doctor && grep -q \"✗.*calidad\" \"$tmp/doctor.txt\""
+rm mise.toml
+printf '[tasks]\nsetup = "true"\ncheck = "true"\ncalidad = "scripts/trazabilidad.sh"\n' > mise.toml
+comprueba "acepta las tareas de mise en tabla compacta" "doctor"
+cp .githooks/commit-msg "$tmp/commit-msg"; printf '#!/bin/sh\nexit 0\n' > .githooks/commit-msg
+comprueba "falla si commit-msg acepta cualquier mensaje" "! doctor && grep -q \"✗.*commit-msg\" \"$tmp/doctor.txt\""
+cp "$tmp/commit-msg" .githooks/commit-msg
+printf '#!/bin/sh\n# main | master\nexit 0\n' > .githooks/pre-commit
+comprueba "falla si la guarda de main solo está en un comentario" "! doctor && grep -q \"✗.*pre-commit\" \"$tmp/doctor.txt\""
+cp "$tmp/pre-commit" .githooks/pre-commit
+cp .github/workflows/ci.yml "$tmp/ci.yml"
+printf 'name: CI\non: push\njobs:\n  nada:\n    runs-on: ubuntu-latest\n    steps:\n      - run: "true"\n# mise run check\n# mise run calidad\n# comprobar-commits.sh\n' > .github/workflows/ci.yml
+comprueba "falla si la CI solo menciona las comprobaciones en comentarios" "! doctor && grep -q \"✗.*CI\" \"$tmp/doctor.txt\""
+cp "$tmp/ci.yml" .github/workflows/ci.yml
+comprueba "vuelve a pasar con todo restaurado" "doctor"
 rm mise.toml
 
 echo "entorno por worktree"

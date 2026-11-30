@@ -261,7 +261,7 @@ El coordinador te habla en tu idioma y escribe especificaciones, commits y PRs e
 pilotfish doctor
 ```
 
-Ejecútalo dentro de cualquier proyecto: comprueba los hooks de git (guarda de `main`, formato de commits), `core.hooksPath`, las tareas `setup`, `check` y `calidad`, que la CI las ejecuta y comprueba los commits, que ningún archivo de agentes está en git y que el hook antiguo de los agentes ya no está. Termina con error y lo que hay que arreglar, para que todos tus proyectos trabajen igual. `mise run calidad` (lo ejecuta la CI en cada PR) comprueba que cada criterio de aceptación de una especificación nueva tiene un test con su identificador (`CA-3 …`).
+Ejecútalo dentro de cualquier proyecto: comprueba los hooks de git (guarda de `main`, formato de commits), `core.hooksPath`, las tareas `setup`, `check` y `calidad`, que la CI las ejecuta y comprueba los commits, que ningún archivo de agentes está en git y que el hook antiguo de los agentes ya no está. Termina con error y lo que hay que arreglar, para que todos tus proyectos trabajen igual. `mise run calidad` (lo ejecuta la CI en cada PR) comprueba que cada criterio de aceptación de una especificación nueva aparece, fuera de comentarios, en el código de un test cambiado en la rama; por convención, en su nombre (`CA-3 …`).
 
 ## 🗺️ Hoja de ruta
 
