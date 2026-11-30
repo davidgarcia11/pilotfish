@@ -255,6 +255,14 @@ No. A `commit-msg` hook strips co-author trailers and "Generated with" lines, an
 The coordinator talks to you in your language and writes specs, commits and PRs in your project's language. The internal playbooks and templates are currently written in Spanish; English versions are on the roadmap.
 </details>
 
+## 🩺 Is a project up to standard?
+
+```bash
+pilotfish doctor
+```
+
+Run it inside any project: it checks the git hooks (main-branch guard, commit format), `core.hooksPath`, the `setup`, `check` and `calidad` tasks, that CI runs them and verifies commits, that no agent file is tracked and that the old agent hook is gone. It exits non-zero with what to fix, so every project can be brought to the same standard. `mise run calidad` (run by CI on every pull request) checks that every acceptance criterion of a new spec has a test named after it (`CA-3 …`).
+
 ## 🗺️ Roadmap
 
 - English playbooks and templates

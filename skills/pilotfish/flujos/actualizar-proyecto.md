@@ -9,6 +9,7 @@ Mejor desde la copia principal del proyecto, que es de donde copian los worktree
 ```bash
 git status --porcelain          # si no está vacío, para y pregunta
 test -f .githooks/commit-msg && echo estandar || echo sin-estandar
+pilotfish doctor                # qué le falta del estándar; guía para el paso 3
 test -f AGENTS.md && echo con-locales || echo sin-locales
 git remote get-url origin       # github o gitlab
 ```
@@ -45,7 +46,7 @@ Si falta `orca.yaml` y el usuario tiene scripts de preparación o archivado en l
 
 Si en la copia principal no hay `.pilotfish.toml`, ofrece al usuario el paso «3b. Equipo del proyecto» de `flujos/nuevo-proyecto.md` para elegir los modelos de este proyecto.
 
-Comprueba además que `git config core.hooksPath` es `.githooks` y que ningún archivo de agentes está en git.
+`pilotfish doctor` comprueba además `core.hooksPath`, que ningún archivo de agentes está en git y que la CI ejecuta `mise run check`, `mise run calidad` y la comprobación de commits.
 
 ## 4. Proponer
 
@@ -63,4 +64,4 @@ Pregunta qué se aplica, por archivo. Si no falta nada, dilo y termina.
 3. Commits lógicos (`chore: …`, `ci: …`, `docs: …`) y `mise run check` en verde.
 4. Auditorías antes de la PR, como dice «Ninguna PR sin revisión» en `SKILL.md`: el revisor siempre y el cazabugs si cambian scripts, CI, hooks o `mise.toml`. Si cambia el entorno por worktree, que el cazabugs lo pruebe en un worktree hijo (crear y borrar sus bases) sin tocar las de la copia principal.
 5. Push, PR con la plantilla del proyecto y la sección «Al terminar un flujo» de `SKILL.md`.
-6. `rm -rf "$ref"`.
+6. `pilotfish doctor` sin fallos (los avisos se explican al usuario) y `rm -rf "$ref"`.

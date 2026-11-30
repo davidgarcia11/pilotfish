@@ -93,7 +93,7 @@ Con el repositorio git y la base del estándar ya creados (`.pilotfish.toml` que
 
 ### 4. Rellenar con el plan aprobado
 
-- `mise.toml`: las tareas de `$(pilotfish path)/plantillas/tareas/<stack>.toml` (no las copia `pilotfish scaffold`: adáptalas al proyecto), más `version.toml` y, con servicios, `servicios.toml`. `check` incluye lint, formato, tipos, tests, build, `gitleaks` y `osv-scanner`. Con servicios, `setup` termina con `mise run entorno`.
+- `mise.toml`: las tareas de `$(pilotfish path)/plantillas/tareas/<stack>.toml` (no las copia `pilotfish scaffold`: adáptalas al proyecto), más `calidad.toml` (trazabilidad de criterios, la ejecuta la CI en cada PR), `version.toml` y, con servicios, `servicios.toml`. `check` incluye lint, formato, tipos, tests, build, `gitleaks` y `osv-scanner`. Con servicios, `setup` termina con `mise run entorno`.
 - Herramientas de lint, formato y test del stack como dependencias de desarrollo, con su configuración.
 - **Con base de datos:** la app usa `DATABASE_URL` y los tests `TEST_DATABASE_URL`, nunca la de desarrollo, con las migraciones aplicadas antes de ejecutarlos. En CI, el servicio de base de datos hace de base de tests. En `.env` usa una contraseña de base de datos sin caracteres especiales de URL. Sigue «Entorno por worktree».
 
@@ -162,6 +162,7 @@ GitHub: activa las alertas y actualizaciones de seguridad de Dependabot con los 
 ### 8. Comprobación de limpieza
 
 - `mise ls`: cada herramienta con origen en el `mise.toml` del proyecto.
+- `pilotfish doctor` sin fallos.
 - `git ls-files | grep -iE 'claude|agents\.md|worktreeinclude'` vacío y `scripts/comprobar-commits.sh $(git rev-list --max-parents=0 HEAD)..HEAD` en verde.
 
 ### 9. Cierre

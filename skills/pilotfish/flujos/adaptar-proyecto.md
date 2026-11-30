@@ -59,7 +59,7 @@ Pide aprobación explícita e itera hasta tenerla.
 8. **`AGENTS.md`** (local) con la realidad del proyecto: vocabulario, reglas, comandos y zonas con sus rutas reales. `CLAUDE.md` con `@AGENTS.md`.
 9. **Protecciones**: las dos pruebas de `flujos/nuevo-proyecto.md` (secreto y mensaje sin formato) deben fallar.
 10. **Auditorías**: como dice «Ninguna PR sin revisión» en `SKILL.md`: revisor, cazabugs (scripts, CI, hooks, entorno por worktree) y seguridad si toca permisos, secretos o autenticación.
-11. **PR**: commits lógicos, `mise run check` en verde, push y PR/MR con la plantilla. Resume diagnóstico, cambios, resultado de las auditorías y deuda pendiente.
+11. **PR**: commits lógicos, `mise run check` en verde, `pilotfish doctor` sin fallos, push y PR/MR con la plantilla. Resume diagnóstico, cambios, resultado de las auditorías y deuda pendiente.
 
 ### Limpieza del historial (solo si el usuario la pidió en la fase 2)
 
