@@ -12,6 +12,7 @@
 #   pilotfish path               print the Pilotfish folder (templates, defaults)
 #   pilotfish scaffold --forge github|gitlab [--services] [--runbook] [--dir PATH]
 #                                add the project baseline to a git repository, never overwriting
+#   pilotfish doctor             check that the current project follows the Pilotfish standard
 set -euo pipefail
 
 root="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
@@ -218,6 +219,102 @@ scaffold() {
   echo "Still to fill in: the UPPERCASE placeholders and the <!-- --> comments in the templates."
 }
 
+doctor() {
+  local top fallos=0 avisos=0 tarea
+  top=$(git rev-parse --show-toplevel 2>/dev/null) || { echo "Run it inside a git repository." >&2; exit 1; }
+  cd "$top"
+  bien() { printf '  \033[32m✓\033[0m %s\n' "$1"; }
+  mal() { printf '  \033[31m✗\033[0m %s\n' "$1"; fallos=$((fallos + 1)); }
+  aviso() { printf '  \033[33m!\033[0m %s\n' "$1"; avisos=$((avisos + 1)); }
+  check() {
+    local nombre="$1" arreglo="$2"; shift 2
+    if "$@"; then bien "$nombre"; else mal "$nombre: $arreglo"; fi
+  }
+  # Los hooks se prueban por su comportamiento en un repositorio temporal (con un `mise` falso
+  # para que gitleaks no intervenga): no basta con que existan o mencionen main.
+  local prueba_hooks="" resultado_hooks=""
+  probar_hooks() {
+    [ -n "$resultado_hooks" ] && return 0
+    prueba_hooks=$(mktemp -d)
+    mkdir -p "$prueba_hooks/bin"; printf '#!/bin/sh\nexit 0\n' > "$prueba_hooks/bin/mise"; chmod +x "$prueba_hooks/bin/mise"
+    git init -q -b main "$prueba_hooks/r"
+    [ -d .githooks ] && cp -R .githooks "$prueba_hooks/r/"
+    g() { PATH="$prueba_hooks/bin:$PATH" git -C "$prueba_hooks/r" -c core.hooksPath=.githooks \
+      -c user.name=Doctor -c user.email=doctor@example.com "$@" >/dev/null 2>&1; }
+    local main=no mensaje=no
+    if g commit -q --allow-empty -m "chore: inicial" && ! g commit -q --allow-empty -m "chore: segundo"; then main=si; fi
+    if g switch -q -c feat/doctor && ! g commit -q --allow-empty -m "mensaje sin formato" &&
+      g commit -q --allow-empty -m "feat: mensaje válido"; then mensaje=si; fi
+    rm -rf "$prueba_hooks"
+    resultado_hooks="$main $mensaje"
+  }
+  guarda_de_main() { probar_hooks; [[ $resultado_hooks == "si "* ]]; }
+  formato_de_commits() { probar_hooks; [[ $resultado_hooks == *" si" ]]; }
+  usa_githooks() { [ "$(git config core.hooksPath)" = .githooks ]; }
+  scripts_comunes() { [ -x scripts/comprobar-commits.sh ] && [ -x scripts/trazabilidad.sh ]; }
+  # Tareas de mise en cualquiera de sus formas: [tasks.x], [tasks] x = …, o un archivo de tarea.
+  tarea_de_mise() {
+    local carpeta
+    for carpeta in mise-tasks .mise-tasks mise/tasks .mise/tasks .config/mise/tasks; do
+      [ -f "$carpeta/$1" ] && return 0
+    done
+    command -v python3 >/dev/null || return 1
+    python3 - "$1" mise.toml .mise.toml .config/mise.toml mise/config.toml <<'PY'
+import sys, tomllib
+nombre, *archivos = sys.argv[1:]
+for archivo in archivos:
+    try:
+        with open(archivo, "rb") as f:
+            if nombre in tomllib.load(f).get("tasks", {}):
+                sys.exit(0)
+    except (FileNotFoundError, tomllib.TOMLDecodeError):
+        pass
+sys.exit(1)
+PY
+  }
+  # La CI ejecuta (no en comentarios) check, calidad y la comprobación de commits, y el
+  # archivo que ejecuta calidad se dispara en las PR (GitHub) o MR (GitLab).
+  ci_completa() {
+    local archivo limpio check=no calidad=no commits=no
+    for archivo in .github/workflows/*.yml .github/workflows/*.yaml .gitlab-ci.yml; do
+      [ -f "$archivo" ] || continue
+      limpio=$(sed -E 's/(^|[[:space:]])#.*$//' "$archivo")
+      grep -q "mise run check" <<<"$limpio" && check=si
+      grep -q comprobar-commits.sh <<<"$limpio" && commits=si
+      if grep -q "mise run calidad" <<<"$limpio" && grep -qE "pull_request|merge_request" <<<"$limpio"; then calidad=si; fi
+    done
+    [ "$check $calidad $commits" = "si si si" ]
+  }
+  sin_archivos_de_agentes() {
+    [ -z "$(git ls-files -- AGENTS.md CLAUDE.md CLAUDE.local.md .claude .worktreeinclude .pilotfish.toml)" ]
+  }
+  hook_antiguo_retirado() { [ ! -e .claude/hooks/no-commit-main.sh ] && ! grep -qs no-commit-main .claude/settings.json; }
+
+  echo "Pilotfish standard in $top"
+  check ".githooks/pre-commit blocks commits on main" "copy it from $templates/comun/.githooks/pre-commit" guarda_de_main
+  check ".githooks/commit-msg rejects badly formatted messages" "copy it from $templates/comun/.githooks/commit-msg" formato_de_commits
+  check "git uses .githooks (core.hooksPath)" "run: git config core.hooksPath .githooks" usa_githooks
+  check "scripts/comprobar-commits.sh and scripts/trazabilidad.sh exist" "copy them from $templates/comun/scripts/" scripts_comunes
+  for tarea in setup check calidad; do
+    check "mise task $tarea" "add it to mise.toml (see $templates/tareas/)" tarea_de_mise "$tarea"
+  done
+  check "CI references mise run check, comprobar-commits.sh and, on pull requests, mise run calidad (heuristic)" "see $templates/forja/" ci_completa
+  aviso "doctor does not interpret CI YAML (heuristic check): confirm on the first pull request that check, calidad and the commit check really run"
+  if grep -qsE '^[[:space:]]*include:' .gitlab-ci.yml; then
+    aviso "GitLab include: is not followed: check the included files by hand"
+  fi
+  check "no agent files tracked by git" "git rm --cached them (they are local only)" sin_archivos_de_agentes
+  check "old agent hook retired (.claude/hooks/no-commit-main.sh)" \
+    "delete it and its hooks entry in .claude/settings.json; the guard lives in .githooks/pre-commit" hook_antiguo_retirado
+  if [ -f AGENTS.md ]; then bien "AGENTS.md (local)"
+  else aviso "AGENTS.md missing: normal in a fresh clone; create it from $templates/local/AGENTS.md"; fi
+  if [ -f docs/ARCHITECTURE.md ] && grep -qi "invariantes" docs/ARCHITECTURE.md; then bien "docs/ARCHITECTURE.md lists the project invariants"
+  else aviso "docs/ARCHITECTURE.md has no Invariantes section (see $templates/docs/docs/ARCHITECTURE.md)"; fi
+
+  if [ "$fallos" -gt 0 ]; then echo "$fallos to fix, $avisos warnings."; return 1; fi
+  echo "Up to standard ($avisos warnings)."
+}
+
 update() {
   git -C "$root" pull --ff-only
   install
@@ -232,6 +329,7 @@ case "${1:-}" in
   config) shift; if git rev-parse --git-dir > /dev/null 2>&1 && [ "${1:-}" != --template ]; then agents --interactive; else config; fi ;;
   path) echo "$root" ;;
   scaffold) shift; scaffold "$@" ;;
+  doctor) doctor ;;
   -h|--help|"") usage ;;
   *) echo "Unknown command: $1" >&2; usage 64 ;;
 esac

@@ -109,6 +109,113 @@ comprueba "permite el commit inicial en main" "git -C \"$tmp/nuevo\" -c core.hoo
 git switch -q -c feat/prueba
 comprueba "permite commits en una rama" "intenta_commit"
 
+echo "trazabilidad"
+traz="$tmp/traz"; git init -q -b main "$traz"
+tz() { git -C "$traz" -c user.name=Prueba -c user.email=prueba@example.com "$@"; }
+trazar() { (cd "$traz" && bash "$raiz/plantillas/comun/scripts/trazabilidad.sh" "$@"); }
+mkdir -p "$traz/docs/specs/001-vieja" "$traz/src"
+printf -- '- **CA-1** (HU-1). Algo.\n' > "$traz/docs/specs/001-vieja/spec.md"
+tz add -A; tz commit -q --no-verify -m "chore: inicio"
+tz update-ref refs/remotes/origin/main HEAD
+tz switch -q -c feat/011-nueva
+mkdir -p "$traz/docs/specs/011-nueva"
+printf -- '- **CA-1** (HU-1). Uno.\n- **CA-2** (HU-1). Dos.\n- **CA-10** (HU-2). Diez.\n' > "$traz/docs/specs/011-nueva/spec.md"
+printf 'test("CA-10 hace diez", () => {});\n' > "$traz/src/nueva.test.ts"
+tz add -A; tz commit -q --no-verify -m "feat: nueva"
+comprueba "falla si un criterio de una especificación nueva no tiene test" "! trazar > \"$tmp/traz.txt\" 2>&1"
+comprueba "dice qué criterios faltan" "grep -q 'para CA-1 ' \"$tmp/traz.txt\" && grep -q 'para CA-2 ' \"$tmp/traz.txt\""
+comprueba "CA-10 no cuenta como test de CA-1" "! grep -q 'para CA-10 ' \"$tmp/traz.txt\""
+printf 'test("CA-1 hace uno", () => {});\ntest("rechaza dos (CA-2)", () => {});\n' >> "$traz/src/nueva.test.ts"
+tz commit -q --no-verify -am "test: uno y dos"
+comprueba "pasa cuando todos los criterios tienen test" "trazar > /dev/null"
+tz switch -q -c docs/vieja main
+printf -- '- **CA-2** (HU-1). Otro.\n' >> "$traz/docs/specs/001-vieja/spec.md"
+tz commit -q --no-verify -am "docs: retoca la vieja"
+comprueba "no exige tests al retocar una especificación antigua" "trazar > /dev/null"
+
+echo "trazabilidad: casos límite"
+caso() {  # caso <nombre>: repositorio nuevo con base origin/main y rama feat/prueba
+  local d="$tmp/caso-$1"; git init -q -b main "$d"
+  git -C "$d" config user.name Prueba; git -C "$d" config user.email prueba@example.com
+  printf '%s' "$d"
+}
+fija_base() { git -C "$1" add -A; git -C "$1" commit -q --no-verify --allow-empty -m "chore: base"; git -C "$1" update-ref refs/remotes/origin/main HEAD; git -C "$1" switch -q -c feat/prueba; }
+guarda() { git -C "$1" add -A; git -C "$1" commit -q --no-verify -m "feat: prueba"; }
+traza_en() { (cd "$1" && bash "$raiz/plantillas/comun/scripts/trazabilidad.sh" > /dev/null 2>&1); }
+d=$(caso acento-spec); fija_base "$d"; mkdir -p "$d/docs/specs/001-acción"
+printf -- '- **CA-1** Criterio\n' > "$d/docs/specs/001-acción/spec.md"; guarda "$d"
+comprueba "rechaza un criterio sin test en una ruta con acento" "! traza_en \"$d\""
+d=$(caso acento-test); fija_base "$d"; mkdir -p "$d/docs/specs/001" "$d/src"
+printf -- '- **CA-1** Criterio\n' > "$d/docs/specs/001/spec.md"
+printf 'test("CA-1 funciona", () => {});\n' > "$d/src/acción.test.ts"; guarda "$d"
+comprueba "acepta un test en una ruta con acento" "traza_en \"$d\""
+d=$(caso plano); fija_base "$d"; mkdir -p "$d/docs/specs/001"
+printf -- '- CA-1. Criterio\n- **CA-2.** Otro\n' > "$d/docs/specs/001/spec.md"; guarda "$d"
+comprueba "rechaza criterios sin test escritos sin negrita o con punto" "! traza_en \"$d\""
+d=$(caso comentario); fija_base "$d"; mkdir -p "$d/docs/specs/001" "$d/src/test/resources"
+printf -- '- **CA-1** Criterio\n' > "$d/docs/specs/001/spec.md"
+printf '// CA-1 pendiente\ntest("otro comportamiento", () => {});\n' > "$d/src/a.test.ts"
+printf '{"nota": "CA-1"}\n' > "$d/src/test/resources/datos.json"; guarda "$d"
+comprueba "no acredita un criterio mencionado solo en comentarios o recursos" "! traza_en \"$d\""
+d=$(caso renombrado); mkdir -p "$d/src"
+for i in $(seq 30); do echo "// cabecera $i"; done > "$d/src/antes.test.ts"
+printf 'test("CA-2 funciona", () => {});\n' >> "$d/src/antes.test.ts"; fija_base "$d"
+git -C "$d" mv src/antes.test.ts src/despues.test.ts; sed -i 's/CA-2/CA-1/' "$d/src/despues.test.ts"
+mkdir -p "$d/docs/specs/001"; printf -- '- **CA-1** Criterio\n' > "$d/docs/specs/001/spec.md"; guarda "$d"
+comprueba "acepta un test renombrado y actualizado para el criterio" "traza_en \"$d\""
+
+d=$(caso base-inexistente); fija_base "$d"; mkdir -p "$d/docs/specs/001"
+printf -- '- **CA-1** Criterio\n' > "$d/docs/specs/001/spec.md"; guarda "$d"
+comprueba "falla si la base no existe, en vez de aprobar" "! (cd \"$d\" && bash \"$raiz/plantillas/comun/scripts/trazabilidad.sh\" no-existe > /dev/null 2>&1)"
+d=$(caso comentario-final); fija_base "$d"; mkdir -p "$d/docs/specs/001" "$d/src"
+printf -- '- **CA-1** Criterio\n' > "$d/docs/specs/001/spec.md"
+printf 'test("otro comportamiento", () => {}); // CA-1 pendiente\n' > "$d/src/a.test.ts"; guarda "$d"
+comprueba "no acredita un criterio en un comentario al final de una línea" "! traza_en \"$d\""
+d=$(caso comentario-bloque); fija_base "$d"; mkdir -p "$d/docs/specs/001" "$d/src"
+printf -- '- **CA-1** Criterio\n' > "$d/docs/specs/001/spec.md"
+printf '/*\nCA-1 pendiente\n*/\ntest("otro comportamiento", () => {});\n' > "$d/src/a.test.ts"; guarda "$d"
+comprueba "no acredita un criterio dentro de un comentario de bloque" "! traza_en \"$d\""
+d=$(caso url); fija_base "$d"; mkdir -p "$d/docs/specs/001" "$d/src"
+printf -- '- **CA-1** Criterio\n' > "$d/docs/specs/001/spec.md"
+printf 'test("abre http://ejemplo.com CA-1", () => {});\n' > "$d/src/a.test.ts"; guarda "$d"
+comprueba "una URL en el nombre del test no se toma por comentario" "traza_en \"$d\""
+d=$(caso grande); fija_base "$d"; mkdir -p "$d/docs/specs/001" "$d/src"
+printf -- '- **CA-1** Criterio\n' > "$d/docs/specs/001/spec.md"
+{ printf 'test("CA-1 primero", () => {});\n'; for i in $(seq 4000); do echo "const relleno$i = 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx';"; done; } > "$d/src/grande.test.ts"; guarda "$d"
+comprueba "encuentra el criterio en un test grande (sin falsos fallos por tuberías cortadas)" "traza_en \"$d\""
+
+echo "pilotfish doctor"
+printf '[tasks.setup]\nrun = "true"\n\n[tasks.check]\nrun = "true"\n\n[tasks.calidad]\nrun = "scripts/trazabilidad.sh"\n' > mise.toml
+doctor() { "$raiz/bin/pilotfish" doctor > "$tmp/doctor.txt" 2>&1; }
+comprueba "pasa en un proyecto que cumple el estándar" "doctor"
+cp .githooks/pre-commit "$tmp/pre-commit"; printf '#!/bin/sh\nexit 0\n' > .githooks/pre-commit
+comprueba "falla sin la guarda de main en el pre-commit" "! doctor && grep -q \"✗.*pre-commit\" \"$tmp/doctor.txt\""
+cp "$tmp/pre-commit" .githooks/pre-commit
+mkdir -p .claude/hooks; touch .claude/hooks/no-commit-main.sh
+comprueba "falla si sigue el hook antiguo de los agentes" "! doctor && grep -q \"✗.*no-commit-main\" \"$tmp/doctor.txt\""
+rm -r .claude/hooks
+sed -i 's/tasks.calidad/tasks.otra/' mise.toml
+comprueba "falla sin la tarea calidad" "! doctor && grep -q \"✗.*calidad\" \"$tmp/doctor.txt\""
+rm mise.toml
+printf '[tasks]\nsetup = "true"\ncheck = "true"\ncalidad = "scripts/trazabilidad.sh"\n' > mise.toml
+comprueba "acepta las tareas de mise en tabla compacta" "doctor"
+cp .githooks/commit-msg "$tmp/commit-msg"; printf '#!/bin/sh\nexit 0\n' > .githooks/commit-msg
+comprueba "falla si commit-msg acepta cualquier mensaje" "! doctor && grep -q \"✗.*commit-msg\" \"$tmp/doctor.txt\""
+cp "$tmp/commit-msg" .githooks/commit-msg
+printf '#!/bin/sh\n# main | master\nexit 0\n' > .githooks/pre-commit
+comprueba "falla si la guarda de main solo está en un comentario" "! doctor && grep -q \"✗.*pre-commit\" \"$tmp/doctor.txt\""
+cp "$tmp/pre-commit" .githooks/pre-commit
+cp .github/workflows/ci.yml "$tmp/ci.yml"
+printf 'name: CI\non: push\njobs:\n  nada:\n    runs-on: ubuntu-latest\n    steps:\n      - run: "true"\n# mise run check\n# mise run calidad\n# comprobar-commits.sh\n' > .github/workflows/ci.yml
+comprueba "falla si la CI solo menciona las comprobaciones en comentarios" "! doctor && grep -q \"✗.*CI\" \"$tmp/doctor.txt\""
+cp "$tmp/ci.yml" .github/workflows/ci.yml
+comprueba "vuelve a pasar con todo restaurado" "doctor"
+comprueba "avisa de que la CI se comprueba por heurística" "grep -qi heuristic \"$tmp/doctor.txt\""
+printf 'include:\n  - local: ci/comun.yml\n' > .gitlab-ci.yml
+comprueba "avisa si GitLab usa include, que doctor no sigue" "doctor; grep -q \"!.*include\" \"$tmp/doctor.txt\""
+rm .gitlab-ci.yml
+rm mise.toml
+
 echo "entorno por worktree"
 falso="$tmp/falso"; mkdir -p "$falso"; export SQL_LOG="$tmp/sql.log"
 cat > "$falso/docker" <<'FIN'

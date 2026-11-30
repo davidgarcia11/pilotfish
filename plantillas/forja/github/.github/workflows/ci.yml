@@ -23,6 +23,11 @@ jobs:
       - uses: jdx/mise-action@v5
       - run: mise run setup
       - run: mise run check
+      - name: Calidad de la PR
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: origin/${{ github.base_ref }}
+        run: mise run calidad
       - name: Commits de la PR
         if: github.event_name == 'pull_request'
         run: bash scripts/comprobar-commits.sh "origin/${{ github.base_ref }}..HEAD"

@@ -59,6 +59,17 @@ src/
 
 - `mise run check` ejecuta: <!-- lint, formato, tipos, tests, build, secretos, dependencias -->
 - Niveles de test: unitarios en lógica de dominio, integración en endpoints y datos, extremo a extremo solo en flujos críticos.
+- `mise run calidad` (en la CI de cada PR): cada criterio de aceptación de una especificación nueva tiene un test con su identificador (`CA-n`).
+
+### Invariantes
+
+Reglas que el código cumple siempre. Cada una la vigila una prueba de estructura o una regla de lint que corre con `mise run check`, para que no dependa de que alguien la revise a mano.
+
+| Invariante | Cómo se comprueba |
+|---|---|
+| <!-- p. ej. «El dinero nunca es float» --> | <!-- p. ej. prueba de estructura que busca parseFloat/Number( en los módulos de dinero --> |
+| <!-- p. ej. «Toda consulta pasa por la capa de acceso» --> | <!-- p. ej. prueba que prohíbe importar el cliente de base de datos fuera de esa capa --> |
+| <!-- p. ej. «Sin dependencias circulares entre módulos» --> | <!-- p. ej. prueba de estructura o dependency-cruiser --> |
 
 ## 8. Seguridad y privacidad
 
