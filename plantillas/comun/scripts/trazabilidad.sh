@@ -15,29 +15,54 @@ set -euo pipefail
 base="${1:-${BASE_REF:-origin/main}}"
 patron_tests="${PATRON_TESTS:-(^|/)(tests?|__tests__)/.*\.(ts|tsx|js|jsx|mjs|cjs|py|go|java|kt|rb|php|cs|rs)$|[._-](test|spec)\.(ts|tsx|js|jsx|mjs|cjs)$|_test\.(go|py)$|(^|/)test_[^/]+\.py$|Tests?\.(java|kt|cs)$}"
 
-# Rutas de los cambios de la rama, sin entrecomillar ni escapar (tildes, espacios…).
-cambios() { git -c core.quotePath=false diff -z --name-only --diff-filter="$1" "$base...HEAD" -- "${@:2}"; }
+if ! git rev-parse --verify -q "$base^{commit}" >/dev/null || ! git merge-base "$base" HEAD >/dev/null 2>&1; then
+  echo "Trazabilidad: la base $base no existe o no comparte historia con la rama (en la CI, descarga la historia completa: fetch-depth: 0)." >&2
+  exit 2
+fi
+
+# Rutas de los cambios de la rama, sin entrecomillar ni escapar (tildes, espacios…). Se
+# escriben en un archivo para que un fallo de git no se confunda con «no hay cambios».
+lista=$(mktemp)
+trap 'rm -f "$lista"' EXIT
+cambios() { git -c core.quotePath=false diff -z --name-only --diff-filter="$1" "$base...HEAD" > "$lista"; }
 
 especificaciones=()
+cambios A
 while IFS= read -r -d '' ruta; do
   [[ $ruta == docs/specs/*/spec.md ]] && especificaciones+=("$ruta")
-done < <(cambios A)
+done < "$lista"
 if [ "${#especificaciones[@]}" -eq 0 ]; then
   echo "Trazabilidad: ninguna especificación nueva en la rama."
   exit 0
 fi
 
 tests=()
+cambios AMR
 while IFS= read -r -d '' ruta; do
   [[ $ruta =~ $patron_tests ]] && tests+=("$ruta")
-done < <(cambios AMR)
+done < "$lista"
 
-# El identificador aparece en una línea de código de algún test: se descartan las líneas que
-# son solo comentario (//, #, /*, *, --, ;).
+# Código del test sin comentarios: bloques /* … */, y desde //, # o -- precedidos de espacio
+# o al principio de la línea (así `http://…` dentro de un string no se toma por comentario).
+sin_comentarios() {
+  awk '{
+    linea = $0; salida = ""
+    while (length(linea) > 0) {
+      if (en_bloque) {
+        i = index(linea, "*/"); if (i == 0) { linea = "" } else { linea = substr(linea, i + 2); en_bloque = 0 }
+      } else {
+        i = index(linea, "/*"); if (i == 0) { salida = salida linea; linea = "" }
+        else { salida = salida substr(linea, 1, i - 1); linea = substr(linea, i + 2); en_bloque = 1 }
+      }
+    }
+    print salida
+  }' "$1" | sed -E 's/(^|[[:space:]])(\/\/|#|--).*$//'
+}
+
 tiene_test() {
   local id="$1" archivo
   for archivo in "${tests[@]+"${tests[@]}"}"; do
-    grep -vE '^[[:space:]]*(//|#|/\*|\*|--|;)' -- "$archivo" | grep -qw -- "$id" && return 0
+    sin_comentarios "$archivo" | grep -w -- "$id" >/dev/null && return 0
   done
   return 1
 }
@@ -55,7 +80,7 @@ for especificacion in "${especificaciones[@]}"; do
 done
 
 if [ "$faltan" -gt 0 ]; then
-  echo "Trazabilidad: $faltan criterio(s) sin test. El test que demuestra un criterio lleva su identificador en el nombre (CA-3 …)."
+  echo "Trazabilidad: $faltan criterio(s) sin test. Añade el identificador al test que demuestra cada criterio, por convención en su nombre (CA-3 …)."
   exit 1
 fi
 echo "Trazabilidad: todos los criterios de las especificaciones nuevas tienen test."

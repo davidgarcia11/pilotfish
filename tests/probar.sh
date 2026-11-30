@@ -164,6 +164,26 @@ git -C "$d" mv src/antes.test.ts src/despues.test.ts; sed -i 's/CA-2/CA-1/' "$d/
 mkdir -p "$d/docs/specs/001"; printf -- '- **CA-1** Criterio\n' > "$d/docs/specs/001/spec.md"; guarda "$d"
 comprueba "acepta un test renombrado y actualizado para el criterio" "traza_en \"$d\""
 
+d=$(caso base-inexistente); fija_base "$d"; mkdir -p "$d/docs/specs/001"
+printf -- '- **CA-1** Criterio\n' > "$d/docs/specs/001/spec.md"; guarda "$d"
+comprueba "falla si la base no existe, en vez de aprobar" "! (cd \"$d\" && bash \"$raiz/plantillas/comun/scripts/trazabilidad.sh\" no-existe > /dev/null 2>&1)"
+d=$(caso comentario-final); fija_base "$d"; mkdir -p "$d/docs/specs/001" "$d/src"
+printf -- '- **CA-1** Criterio\n' > "$d/docs/specs/001/spec.md"
+printf 'test("otro comportamiento", () => {}); // CA-1 pendiente\n' > "$d/src/a.test.ts"; guarda "$d"
+comprueba "no acredita un criterio en un comentario al final de una línea" "! traza_en \"$d\""
+d=$(caso comentario-bloque); fija_base "$d"; mkdir -p "$d/docs/specs/001" "$d/src"
+printf -- '- **CA-1** Criterio\n' > "$d/docs/specs/001/spec.md"
+printf '/*\nCA-1 pendiente\n*/\ntest("otro comportamiento", () => {});\n' > "$d/src/a.test.ts"; guarda "$d"
+comprueba "no acredita un criterio dentro de un comentario de bloque" "! traza_en \"$d\""
+d=$(caso url); fija_base "$d"; mkdir -p "$d/docs/specs/001" "$d/src"
+printf -- '- **CA-1** Criterio\n' > "$d/docs/specs/001/spec.md"
+printf 'test("abre http://ejemplo.com CA-1", () => {});\n' > "$d/src/a.test.ts"; guarda "$d"
+comprueba "una URL en el nombre del test no se toma por comentario" "traza_en \"$d\""
+d=$(caso grande); fija_base "$d"; mkdir -p "$d/docs/specs/001" "$d/src"
+printf -- '- **CA-1** Criterio\n' > "$d/docs/specs/001/spec.md"
+{ printf 'test("CA-1 primero", () => {});\n'; for i in $(seq 4000); do echo "const relleno$i = 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx';"; done; } > "$d/src/grande.test.ts"; guarda "$d"
+comprueba "encuentra el criterio en un test grande (sin falsos fallos por tuberías cortadas)" "traza_en \"$d\""
+
 echo "pilotfish doctor"
 printf '[tasks.setup]\nrun = "true"\n\n[tasks.check]\nrun = "true"\n\n[tasks.calidad]\nrun = "scripts/trazabilidad.sh"\n' > mise.toml
 doctor() { "$raiz/bin/pilotfish" doctor > "$tmp/doctor.txt" 2>&1; }
@@ -190,6 +210,10 @@ printf 'name: CI\non: push\njobs:\n  nada:\n    runs-on: ubuntu-latest\n    step
 comprueba "falla si la CI solo menciona las comprobaciones en comentarios" "! doctor && grep -q \"✗.*CI\" \"$tmp/doctor.txt\""
 cp "$tmp/ci.yml" .github/workflows/ci.yml
 comprueba "vuelve a pasar con todo restaurado" "doctor"
+comprueba "avisa de que la CI se comprueba por heurística" "grep -qi heuristic \"$tmp/doctor.txt\""
+printf 'include:\n  - local: ci/comun.yml\n' > .gitlab-ci.yml
+comprueba "avisa si GitLab usa include, que doctor no sigue" "doctor; grep -q \"!.*include\" \"$tmp/doctor.txt\""
+rm .gitlab-ci.yml
 rm mise.toml
 
 echo "entorno por worktree"

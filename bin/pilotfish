@@ -298,7 +298,11 @@ PY
   for tarea in setup check calidad; do
     check "mise task $tarea" "add it to mise.toml (see $templates/tareas/)" tarea_de_mise "$tarea"
   done
-  check "CI runs mise run check, comprobar-commits.sh and, on pull requests, mise run calidad" "see $templates/forja/" ci_completa
+  check "CI references mise run check, comprobar-commits.sh and, on pull requests, mise run calidad (heuristic)" "see $templates/forja/" ci_completa
+  aviso "doctor does not interpret CI YAML (heuristic check): confirm on the first pull request that check, calidad and the commit check really run"
+  if grep -qsE '^[[:space:]]*include:' .gitlab-ci.yml; then
+    aviso "GitLab include: is not followed: check the included files by hand"
+  fi
   check "no agent files tracked by git" "git rm --cached them (they are local only)" sin_archivos_de_agentes
   check "old agent hook retired (.claude/hooks/no-commit-main.sh)" \
     "delete it and its hooks entry in .claude/settings.json; the guard lives in .githooks/pre-commit" hook_antiguo_retirado
