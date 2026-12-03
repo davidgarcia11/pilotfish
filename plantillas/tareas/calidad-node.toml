@@ -2,6 +2,13 @@
 # @vitest/coverage-v8 en la misma versión que vitest. La CI la ejecuta en cada PR con BASE_REF.
 # Comprobado con Vitest 5.1: sin cambios frente a la base pasa (--passWithNoTests) y por debajo
 # del umbral falla con «does not meet global threshold».
+# Al adoptarla en un proyecto:
+# - En vitest.config, `forceRerunTriggers: ["**/{vitest,vite}.config.*"]` (por defecto incluye
+#   package.json): así una subida de dependencias no repite la suite entera tres veces.
+# - Ponla en un job de CI aparte de `check`, para que corran a la vez; si cambia la configuración
+#   de Vitest, repite la suite entera y puede pasar de 20 minutos.
+# - Los tests con límite de tiempo (`toBeLessThan(300)`) fallan a veces con la cobertura activa:
+#   dales un margen que solo detecte un coste desproporcionado.
 [tasks.calidad]
 description = "Puerta de calidad de la PR, sin IA: trazabilidad CA-n, tests afectados tres veces en orden aleatorio y cobertura de los archivos relacionados con los cambios. Base: $BASE_REF u origin/main"
 run = [
